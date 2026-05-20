@@ -1,1 +1,224 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>מערכת איסוף נתוני מניות</title>
 
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-950 text-white min-h-screen">
+
+  <main class="max-w-3xl mx-auto px-6 py-12">
+
+    <section class="text-center mb-10">
+      <h1 class="text-4xl font-bold text-blue-300 mb-4">
+        מערכת איסוף נתוני מניות
+      </h1>
+
+      <p class="text-slate-300 text-lg leading-8">
+        הזינו סימולי מניות, בחרו טווח תאריכים ותדירות,
+        והמערכת תיצור עבורכם קובץ Google Sheets עם הנתונים המאוחדים.
+      </p>
+    </section>
+
+    <section class="bg-slate-900 rounded-2xl shadow-xl p-8 border border-slate-700">
+
+      <form id="stockForm" class="space-y-6">
+
+        <div>
+          <label class="block mb-2 text-blue-200">
+            סימולי מניות
+          </label>
+
+          <input
+            id="tickers"
+            type="text"
+            placeholder="לדוגמה: TSLA, AAPL, AMZN"
+            class="w-full rounded-xl p-3 bg-slate-800 border border-slate-600 text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="block mb-2 text-blue-200">
+            תאריך התחלה
+          </label>
+
+          <input
+            id="startDate"
+            type="date"
+            class="w-full rounded-xl p-3 bg-slate-800 border border-slate-600 text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="block mb-2 text-blue-200">
+            תאריך סיום
+          </label>
+
+          <input
+            id="endDate"
+            type="date"
+            class="w-full rounded-xl p-3 bg-slate-800 border border-slate-600 text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+            required
+          />
+        </div>
+
+        <div>
+          <label class="block mb-2 text-blue-200">
+            תדירות
+          </label>
+
+          <select
+            id="frequency"
+            class="w-full rounded-xl p-3 bg-slate-800 border border-slate-600 text-white focus:outline-none focus:ring-2 focus:ring-blue-400"
+          >
+            <option value="1d">Daily</option>
+            <option value="1wk">Weekly</option>
+            <option value="1mo">Monthly</option>
+          </select>
+        </div>
+
+        <button
+          id="submitBtn"
+          type="submit"
+          class="w-full bg-blue-600 hover:bg-blue-700 transition rounded-xl py-3 text-lg font-bold"
+        >
+          שלח בקשה
+        </button>
+
+      </form>
+
+      <div id="result" class="mt-8 text-center"></div>
+
+    </section>
+
+    <div class="text-center mt-10 text-yellow-300 text-xl">
+      האתר נבנה ועוצב על ידי פרח
+    </div>
+
+  </main>
+
+  <script>
+
+    // קישור ה-Web App שלך
+    const WEB_APP_URL =
+      "https://script.google.com/macros/s/AKfycbyt2drWBKQWC_17O57ZHRoj0oDQvFwcUu_bw_Hg_YPTnjBHoezXCeZQYkdPmZ7xZrSc/exec";
+
+    const form = document.getElementById("stockForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const resultDiv = document.getElementById("result");
+
+    form.addEventListener("submit", async function(event) {
+
+      event.preventDefault();
+
+      // קבלת נתוני הטופס
+      const tickersInput =
+        document.getElementById("tickers").value;
+
+      const startDate =
+        document.getElementById("startDate").value;
+
+      const endDate =
+        document.getElementById("endDate").value;
+
+      const frequency =
+        document.getElementById("frequency").value;
+
+      // המרת רשימת המניות למערך
+      const tickers = tickersInput
+        .split(",")
+        .map(ticker => ticker.trim().toUpperCase())
+        .filter(ticker => ticker !== "");
+
+      // בדיקה שהוזנו מניות
+      if (tickers.length === 0) {
+
+        resultDiv.innerHTML = `
+          <p class="text-red-400">
+            נא להזין לפחות מניה אחת
+          </p>
+        `;
+
+        return;
+      }
+
+      // מצב טעינה
+      submitBtn.disabled = true;
+      submitBtn.textContent = "טוען נתונים...";
+
+      resultDiv.innerHTML = "";
+
+      try {
+
+        // שליחת הנתונים לשרת
+        const response = await fetch(WEB_APP_URL, {
+
+          method: "POST",
+
+          headers: {
+            "Content-Type": "text/plain;charset=utf-8"
+          },
+
+          body: JSON.stringify({
+            tickers: tickers,
+            startDate: startDate,
+            endDate: endDate,
+            frequency: frequency
+          })
+
+        });
+
+        const data = await response.json();
+
+        // הצלחה
+        if (data.sheetUrl) {
+
+          resultDiv.innerHTML = `
+
+            <p class="text-green-400 text-lg mb-4">
+              הקובץ נוצר בהצלחה
+            </p>
+
+            <a
+              href="${data.sheetUrl}"
+              target="_blank"
+              class="inline-block bg-green-600 hover:bg-green-700 transition px-8 py-4 rounded-xl text-xl font-bold"
+            >
+              פתיחת Google Sheets
+            </a>
+
+          `;
+
+        } else {
+
+          resultDiv.innerHTML = `
+            <p class="text-red-400">
+              ${data.message || "אירעה שגיאה"}
+            </p>
+          `;
+        }
+
+      } catch (error) {
+
+        resultDiv.innerHTML = `
+          <p class="text-red-400">
+            שגיאה בחיבור לשרת
+          </p>
+        `;
+      }
+
+      // החזרת הכפתור למצב רגיל
+      submitBtn.disabled = false;
+      submitBtn.textContent = "שלח בקשה";
+
+    });
+
+  </script>
+
+</body>
+</html>
